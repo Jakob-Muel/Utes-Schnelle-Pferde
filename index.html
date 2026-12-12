@@ -1,0 +1,1083 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Utes Schnelle Pferde</title>
+<meta name="description" content="Retro 3D horse racing in 240p — back a horse and watch the race.">
+<meta name="theme-color" content="#0a124e">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230a124e'/%3E%3Ctext x='8' y='12.5' font-size='12' text-anchor='middle' fill='%23ffd23f' font-family='monospace' font-weight='bold'%3EU%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=VT323&display=swap">
+<style>
+/* Layout: full-bleed 240p 3D racetrack, chunky blue menu windows floating over it like a 1997 console game */
+:root{
+  --ink:#f3f4fb;
+  --muted:#9fe8ff;
+  --shadow:#04061c;
+  --win-a:#3d57cc;
+  --win-b:#0a124e;
+  --edge:#dde2f6;
+  --gold:#ffd23f;
+  --gold-dark:#6b4a00;
+  --rec:#ff3b30;
+  --row-hi:rgba(255,255,255,.14);
+  --row-hover:rgba(255,255,255,.07);
+  --font-ui:"Silkscreen","Courier New",monospace;
+  --font-data:"VT323","Courier New",monospace;
+  color-scheme:dark;
+}
+html,body{height:100%;margin:0;background:#000;color:var(--ink);overflow:hidden}
+[hidden]{display:none!important}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;image-rendering:crisp-edges;image-rendering:pixelated;background:#000}
+#scan{position:fixed;inset:0;pointer-events:none;z-index:1;
+  background:
+    repeating-linear-gradient(to bottom,rgba(0,0,0,.16) 0 1px,transparent 1px 3px),
+    radial-gradient(ellipse at center,transparent 60%,rgba(0,0,0,.45) 100%)}
+#hud{position:fixed;inset:0;z-index:2;pointer-events:none;font-family:var(--font-data)}
+#hud button,#hud .win{pointer-events:auto}
+
+.win{
+  background:linear-gradient(160deg,var(--win-a),var(--win-b));
+  border:2px solid var(--edge);border-radius:6px;
+  box-shadow:0 0 0 2px var(--shadow),inset 0 0 0 1px rgba(255,255,255,.18),5px 5px 0 rgba(0,0,0,.45);
+  color:var(--ink);text-shadow:2px 2px 0 var(--shadow);
+}
+
+.top{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;
+  padding-top:calc(env(safe-area-inset-top,0px) + 12px);
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px))}
+.brand{padding:6px 12px 4px}
+.brand h1{margin:0;font-family:var(--font-ui);font-weight:700;font-size:18px;letter-spacing:.06em;text-transform:uppercase;line-height:1.1}
+.brand p{margin:2px 0 0;font-size:19px;color:var(--muted);letter-spacing:.04em}
+.tools{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.chip{font-family:var(--font-ui);font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--ink);
+  background:var(--win-b);border:2px solid var(--edge);border-radius:4px;padding:6px 10px;cursor:pointer;
+  box-shadow:0 0 0 2px var(--shadow),3px 3px 0 rgba(0,0,0,.45);text-shadow:1px 1px 0 var(--shadow)}
+.chip:hover{background:var(--win-a)}
+.rezgroup{display:flex;gap:0;flex-basis:100%;justify-content:flex-end}
+.rezgroup .rez{border-radius:0;margin-left:-2px}
+.rezgroup .rez:first-child{border-radius:4px 0 0 4px;margin-left:0}
+.rezgroup .rez:last-child{border-radius:0 4px 4px 0}
+.rez[aria-pressed="true"]{background:var(--gold);color:var(--shadow);text-shadow:none}
+.rez[aria-pressed="true"]:hover{background:var(--gold)}
+#shotTag{position:absolute;top:calc(env(safe-area-inset-top,0px) + 14px);left:50%;transform:translateX(-50%);padding:6px 12px;
+  font-family:var(--font-ui);font-size:12px;letter-spacing:.1em;text-transform:uppercase;white-space:nowrap}
+#shotTag .recdot{display:inline-block;width:8px;height:8px;background:var(--rec);border-radius:50%;margin-right:8px;vertical-align:1px;animation:blink 1s steps(2) infinite}
+@media (max-width:900px){#shotTag{display:none!important}}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+
+.panel{position:absolute;left:max(16px,env(safe-area-inset-left,0px));top:calc(env(safe-area-inset-top,0px) + 92px);width:min(420px,calc(100% - 32px));
+  max-height:calc(100% - 110px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow:auto;padding:14px 16px 16px;box-sizing:border-box}
+.panel h2{margin:0;font-family:var(--font-ui);font-weight:700;font-size:20px;letter-spacing:.06em;text-transform:uppercase;text-wrap:balance}
+.panel .sub{margin:2px 0 10px;font-size:20px;color:var(--muted);line-height:1.1}
+.list{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:2px}
+.row{width:100%;display:grid;grid-template-columns:14px 26px 22px minmax(0,1fr) auto;align-items:center;gap:8px;
+  padding:4px 8px;background:transparent;border:1px solid transparent;border-radius:3px;color:var(--ink);
+  font-family:var(--font-data);font-size:23px;text-align:left;cursor:pointer;text-shadow:2px 2px 0 var(--shadow)}
+.row:hover{background:var(--row-hover)}
+.row[aria-pressed="true"]{background:var(--row-hi);border-color:rgba(255,255,255,.35)}
+.hand{visibility:hidden;color:var(--gold);font-size:16px}
+.row[aria-pressed="true"] .hand{visibility:visible;animation:blink 1s steps(2) infinite}
+.nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.odds{color:var(--gold);font-variant-numeric:tabular-nums}
+.cloth{width:24px;height:22px;display:grid;place-items:center;background:var(--c);color:var(--n);
+  font-family:var(--font-ui);font-weight:700;font-size:13px;border:1px solid rgba(0,0,0,.7);text-shadow:none;box-sizing:border-box}
+.silk{width:22px;height:20px;background:linear-gradient(90deg,var(--b) 0 22%,var(--a) 22% 78%,var(--b) 78%);
+  clip-path:polygon(0 22%,28% 0,72% 0,100% 22%,100% 52%,78% 52%,78% 100%,22% 100%,22% 52%,0 52%)}
+.big{display:block;width:100%;font-family:var(--font-ui);font-weight:700;font-size:20px;letter-spacing:.08em;text-transform:uppercase;
+  color:var(--shadow);background:var(--gold);border:2px solid var(--edge);border-radius:4px;padding:10px 12px;cursor:pointer;
+  box-shadow:0 0 0 2px var(--shadow),4px 4px 0 var(--gold-dark);text-shadow:none}
+.big:hover{transform:translate(-1px,-1px);box-shadow:0 0 0 2px var(--shadow),5px 5px 0 var(--gold-dark)}
+.big:active{transform:translate(2px,2px);box-shadow:0 0 0 2px var(--shadow),2px 2px 0 var(--gold-dark)}
+.hint{margin:8px 0 0;text-align:center;font-family:var(--font-ui);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);animation:blink 1.2s steps(2) infinite}
+.tally{margin:10px 0 0;text-align:center;font-size:19px;color:var(--muted)}
+@media (hover:none){.hint{display:none}}
+
+.res{display:grid;grid-template-columns:38px 26px minmax(0,1fr) auto;align-items:center;gap:8px;padding:3px 8px;font-size:23px}
+.res .pl{font-family:var(--font-ui);font-size:12px;letter-spacing:.04em}
+.res .mg{color:var(--muted);font-size:20px;font-variant-numeric:tabular-nums;text-align:right}
+.res.mine{background:var(--row-hi);border-radius:3px}
+.res.first{color:var(--gold);font-size:32px;grid-template-columns:44px 34px minmax(0,1fr) auto;padding:8px 10px;margin-bottom:6px;
+  background:rgba(255,210,63,.14);border:2px solid var(--gold);border-radius:4px}
+.res.first .pl{font-size:15px}
+.res.first .cloth{width:32px;height:30px;font-size:16px}
+.res.first .mg{color:var(--gold);font-size:27px}
+
+#standings{position:absolute;top:calc(env(safe-area-inset-top,0px) + 92px);left:max(16px,env(safe-area-inset-left,0px));padding:8px 10px;width:200px;box-sizing:border-box}
+#standings h3{margin:0 0 4px;font-family:var(--font-ui);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+#standList{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.st{display:grid;grid-template-columns:18px 24px minmax(0,1fr);gap:6px;align-items:center;font-size:21px;line-height:1}
+.st .p{font-family:var(--font-ui);font-size:11px}
+.st.mine{color:var(--gold)}
+
+#tracker{position:absolute;left:max(16px,env(safe-area-inset-left,0px));right:max(16px,env(safe-area-inset-right,0px));
+  bottom:calc(env(safe-area-inset-bottom,0px) + 14px);max-width:1100px;margin:0 auto;padding:8px 18px 12px}
+.trow{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+#togo{font-size:26px;color:var(--muted)}
+#leadName{font-size:26px;color:var(--gold);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#leadName .cloth{display:inline-grid;vertical-align:-3px;margin-right:6px}
+#clock{font-size:34px;font-variant-numeric:tabular-nums;color:var(--gold)}
+.strip{position:relative;height:96px;margin:6px 14px 0}
+.strip .lane{position:absolute;left:0;right:0;height:1px;background:rgba(255,255,255,.18)}
+.strip .fin{position:absolute;right:-16px;top:-2px;bottom:-2px;width:8px;
+  background:repeating-linear-gradient(to bottom,#fff 0 6px,#000 6px 12px);border:1px solid var(--shadow)}
+.dot{position:absolute;width:30px;height:15px;margin-left:-15px;display:grid;place-items:center;background:var(--c);color:var(--n);
+  font-family:var(--font-ui);font-weight:700;font-size:12px;line-height:1;border:1px solid rgba(0,0,0,.8);text-shadow:none;box-sizing:border-box;
+  transition:left .1s linear}
+.dot.mine{outline:2px solid #fff;outline-offset:1px}
+.dot.lead{z-index:2;box-shadow:0 0 0 2px var(--gold),0 0 10px 3px rgba(255,210,63,.85)}
+@media (max-width:620px){#togo,#leadName{font-size:20px}#clock{font-size:26px}.strip{margin:6px 10px 0}.dot{height:13px;font-size:10px;width:26px;margin-left:-13px}}
+
+#countdown{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;font-family:var(--font-ui);font-weight:700;
+  font-size:clamp(72px,20vw,180px);color:var(--gold);
+  text-shadow:6px 6px 0 var(--shadow),-3px -3px 0 var(--shadow),3px -3px 0 var(--shadow),-3px 3px 0 var(--shadow)}
+#countdown.pop{animation:pop .5s steps(5)}
+#nogl{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,calc(100% - 32px));padding:16px;font-size:22px;box-sizing:border-box}
+
+@keyframes blink{50%{opacity:0}}
+@keyframes pop{0%{transform:scale(1.9);opacity:0}40%{opacity:1}100%{transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.hint,.row[aria-pressed="true"] .hand{animation:none}#countdown.pop{animation:none}}
+@media (max-width:620px){
+  .brand h1{font-size:13px}
+  .brand p{font-size:16px}
+  .chip{font-size:10px;padding:5px 7px}
+  #standings{width:auto;top:calc(env(safe-area-inset-top,0px) + 80px)}
+  #standings h3{display:none}
+  .st{grid-template-columns:16px 24px}
+  .st .nm{display:none}
+  .row{font-size:21px;gap:6px}
+}
+@media (max-width:759px){
+  .panel{top:auto;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 14px);max-height:58%}
+}
+</style>
+
+<canvas id="view" aria-label="Horse race, rendered in 3D"></canvas>
+<div id="scan"></div>
+<div id="hud">
+  <header class="top">
+    <div class="brand win">
+      <h1>Utes Schnelle Pferde</h1>
+      <p id="raceInfo">Race 1 · 1600 m · Dirt</p>
+    </div>
+    <div class="tools">
+      <button id="camBtn" class="chip" type="button">Cam: Simple</button>
+      <button id="sndBtn" class="chip" type="button">Sound: On</button>
+      <div class="rezgroup" role="group" aria-label="Resolution">
+        <button class="chip rez" type="button" data-res="240" id="rez240" aria-pressed="false">240p</button>
+        <button class="chip rez" type="button" data-res="360" id="rez360" aria-pressed="false">360p</button>
+        <button class="chip rez" type="button" data-res="480" id="rez480" aria-pressed="false">480p</button>
+        <button class="chip rez" type="button" data-res="720" id="rez720" aria-pressed="true">720p</button>
+      </div>
+    </div>
+  </header>
+
+  <aside id="standings" class="win" hidden>
+    <h3>Order</h3>
+    <ol id="standList"></ol>
+  </aside>
+
+  <section id="card" class="win panel" aria-labelledby="cardTitle">
+    <h2 id="cardTitle">Race card</h2>
+    <p class="sub">Back a horse (optional), then start.</p>
+    <ul id="cardList" class="list"></ul>
+    <button id="startBtn" class="big" type="button">Start race</button>
+    <p class="hint">Press start · Space</p>
+    <p id="tally" class="tally" hidden></p>
+  </section>
+
+  <section id="results" class="win panel" hidden aria-labelledby="resTitle">
+    <h2 id="resTitle">Result</h2>
+    <p id="resNote" class="sub"></p>
+    <ol id="resList" class="list"></ol>
+    <button id="againBtn" class="big" type="button">Next race</button>
+  </section>
+
+  <div id="shotTag" class="win" hidden><span class="recdot" aria-hidden="true"></span><span id="shotName">TV</span></div>
+  <div id="countdown" hidden></div>
+
+  <footer id="tracker" class="win" hidden>
+    <div class="trow"><span id="togo">1600 m to go</span><span id="leadName"></span><span id="clock">0:00.00</span></div>
+    <div class="strip"><div class="fin"></div><div id="dots"></div></div>
+  </footer>
+
+  <div id="nogl" class="win" hidden>This race needs WebGL, and your browser didn't give us a 3D context. Try another browser or turn on hardware acceleration.</div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script>
+(function(){
+"use strict";
+const $ = (id) => document.getElementById(id);
+const canvas = $('view');
+
+if (!window.THREE) { $('nogl').hidden = false; $('card').hidden = true; return; }
+
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'low-power' }); }
+catch (e) { $('nogl').hidden = false; $('card').hidden = true; return; }
+renderer.setPixelRatio(1);
+
+/* ---------- PS1 shader tricks: vertex snapping + affine texture warp ---------- */
+const snapU = { value: new THREE.Vector2(160, 120) };
+function psxHook(sh) {
+  sh.uniforms.uSnap = snapU;
+  sh.vertexShader = 'uniform vec2 uSnap;\nvarying vec3 vAff;\n' + sh.vertexShader.replace('#include <project_vertex>',
+    `#include <project_vertex>
+     { vec4 sp = gl_Position; sp.xyz /= sp.w; sp.xy = floor(sp.xy * uSnap + 0.5) / uSnap; sp.xyz *= sp.w; gl_Position = sp; }
+     #ifdef USE_MAP
+       vAff = vec3(vUv * gl_Position.w, gl_Position.w);
+     #endif`);
+  sh.fragmentShader = 'varying vec3 vAff;\n' + sh.fragmentShader.replace('#include <map_fragment>',
+    `#ifdef USE_MAP
+       vec4 texelColor = texture2D( map, vAff.xy / vAff.z );
+       texelColor = mapTexelToLinear( texelColor );
+       diffuseColor *= texelColor;
+     #endif`);
+}
+function psx(mat) { mat.onBeforeCompile = psxHook; return mat; }
+// big flat ground: keep the vertex wobble but use perspective-correct texturing so it doesn't swim
+function psxGroundHook(sh) {
+  sh.uniforms.uSnap = snapU;
+  sh.vertexShader = 'uniform vec2 uSnap;\n' + sh.vertexShader.replace('#include <project_vertex>',
+    `#include <project_vertex>
+     { vec4 gp = gl_Position; gp.xyz /= gp.w; gp.xy = floor(gp.xy * uSnap + 0.5) / uSnap; gp.xyz *= gp.w; gl_Position = gp; }`);
+}
+function mipmapped(t) { t.generateMipmaps = true; t.minFilter = THREE.NearestMipmapLinearFilter; t.anisotropy = 4; t.needsUpdate = true; return t; }
+function M(color, map, extra) { return psx(new THREE.MeshLambertMaterial(Object.assign({ color, map: map || null }, extra || {}))); }
+function B(color, map, extra) { return psx(new THREE.MeshBasicMaterial(Object.assign({ color, map: map || null }, extra || {}))); }
+
+/* ---------- tiny canvas textures ---------- */
+function tex(w, h, draw, rep) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const g = c.getContext('2d'); draw(g, w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
+  if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; }
+  return t;
+}
+const rnd = (a, b) => a + Math.random() * (b - a);
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+function speckle(g, w, h, base, cols, n) {
+  g.fillStyle = base; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < n; i++) { g.fillStyle = pick(cols); g.fillRect(Math.floor(Math.random() * w), Math.floor(Math.random() * h), 1, 1); }
+}
+const grassTex = mipmapped(tex(32, 32, (g, w, h) => speckle(g, w, h, '#4c8a2f', ['#457f2b', '#539238', '#4a8530', '#5a9a3c', '#417a28'], 300), true));
+grassTex.repeat.set(100, 100);
+const dirtTex = mipmapped(tex(32, 32, (g, w, h) => speckle(g, w, h, '#9a6a3f', ['#8a5c34', '#ab7a4b', '#7a4f2b', '#b88a5a', '#6e4626'], 520), true));
+const noiseTex = tex(16, 16, (g, w, h) => {
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const v = Math.floor(rnd(205, 255)); g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(x, y, 1, 1); }
+}, true);
+const waterTex = tex(32, 32, (g, w, h) => speckle(g, w, h, '#2d6fa8', ['#3f86c2', '#5aa0d6', '#24598a', '#9fd0f0'], 160), true);
+waterTex.repeat.set(3, 2);
+const checkerTex = tex(2, 18, (g, w, h) => { for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { g.fillStyle = (x + y) % 2 ? '#111' : '#f4f4f4'; g.fillRect(x, y, 1, 1); } });
+const stripeTex = tex(2, 8, (g, w, h) => { for (let y = 0; y < h; y++) { g.fillStyle = y % 2 ? '#d22' : '#f4f4f4'; g.fillRect(0, y, w, 1); } });
+function crowd(shift) {
+  return tex(64, 24, (g, w, h) => {
+    g.fillStyle = '#3b3b46'; g.fillRect(0, 0, w, h);
+    const shirts = ['#d33', '#36c', '#ee3', '#3a3', '#f80', '#eee', '#a3c', '#3cc', '#f6a', '#c96'];
+    for (let r = 0; r < h; r += 3) {
+      g.fillStyle = '#26262e'; g.fillRect(0, r + 2, w, 1);
+      for (let x = 0; x < w; x++) {
+        if (Math.random() < 0.18) continue;
+        const up = shift && Math.random() < 0.45 ? 1 : 0;
+        g.fillStyle = pick(shirts); g.fillRect(x, r + 1 - up, 1, 1);
+        g.fillStyle = pick(['#f1c7a0', '#c98b5d', '#7a4b2c', '#e8b48a']); g.fillRect(x, r - up, 1, 1);
+      }
+    }
+  }, true);
+}
+const crowdA = crowd(false), crowdB = crowd(true);
+crowdA.repeat.set(5, 1); crowdB.repeat.set(5, 1);
+const skyTex = tex(256, 128, (g, w, h) => {
+  const gr = g.createLinearGradient(0, 0, 0, h);
+  gr.addColorStop(0, '#2c5fc9'); gr.addColorStop(0.42, '#86b3e6'); gr.addColorStop(0.5, '#c6dbe8'); gr.addColorStop(1, '#c6dbe8');
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 16; i++) {
+    const cx = Math.random() * w, cy = rnd(h * 0.2, h * 0.44), n = Math.floor(rnd(4, 9));
+    for (let j = 0; j < n; j++) {
+      g.fillStyle = pick(['#ffffff', '#eef3fa', '#dfe8f3']);
+      const bw = Math.floor(rnd(6, 16)), bh = Math.floor(rnd(2, 5));
+      g.fillRect(Math.floor((cx + rnd(-10, 10) + w) % w), Math.floor(cy + rnd(-3, 3)), bw, bh);
+    }
+  }
+}, true);
+function textTex(w, h, bg, fg, lines, size) {
+  return tex(w, h, (g) => {
+    g.fillStyle = bg; g.fillRect(0, 0, w, h);
+    g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = `bold ${size}px monospace`;
+    lines.forEach((l, i) => g.fillText(l, w / 2, h / (lines.length + 1) * (i + 1) + 1));
+  });
+}
+
+/* ---------- scene ---------- */
+const scene = new THREE.Scene();
+const FOG = 0xc6dbe8;
+scene.fog = new THREE.Fog(FOG, 100, 520);
+scene.background = new THREE.Color(FOG);
+const cam = new THREE.PerspectiveCamera(55, 16 / 9, 0.6, 1200);
+scene.add(new THREE.HemisphereLight(0xe3f0ff, 0x4f6a2c, 0.78));
+const sun = new THREE.DirectionalLight(0xfff1d2, 0.72); sun.position.set(-40, 70, 50); scene.add(sun);
+
+const sky = new THREE.Mesh(new THREE.SphereGeometry(700, 16, 10), B(0xffffff, skyTex, { side: THREE.BackSide, fog: false, depthWrite: false }));
+sky.renderOrder = -1; scene.add(sky);
+
+const groundMat = new THREE.MeshLambertMaterial({ color: 0xffffff, map: grassTex });
+groundMat.onBeforeCompile = psxGroundHook;
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(1000, 1000, 160, 160), groundMat);
+ground.rotation.x = -Math.PI / 2; scene.add(ground);
+
+/* ---------- track geometry (stadium oval) ---------- */
+const L = 110, R = 36, LANE = 1.7, HALF_W = 6.2;
+const P = 2 * L + 2 * Math.PI * R;          // centerline lap length
+const S0 = -L / 2 + L * 0.78;                // start/finish on the home straight
+const D = P;                                 // one lap race
+const METERS = 1600;
+function trackPos(s, off) {
+  s = ((s % P) + P) % P;
+  let cx, cz, tx, tz, nx, nz;
+  if (s < L) { cx = -L / 2 + s; cz = R; tx = 1; tz = 0; nx = 0; nz = 1; }
+  else if (s < L + Math.PI * R) {
+    const a = Math.PI / 2 - (s - L) / R;
+    nx = Math.cos(a); nz = Math.sin(a); cx = L / 2 + R * nx; cz = R * nz; tx = Math.sin(a); tz = -Math.cos(a);
+  } else if (s < 2 * L + Math.PI * R) { const k = s - L - Math.PI * R; cx = L / 2 - k; cz = -R; tx = -1; tz = 0; nx = 0; nz = -1; }
+  else {
+    const a = -Math.PI / 2 - (s - 2 * L - Math.PI * R) / R;
+    nx = Math.cos(a); nz = Math.sin(a); cx = -L / 2 + R * nx; cz = R * nz; tx = Math.sin(a); tz = -Math.cos(a);
+  }
+  return { x: cx + nx * off, z: cz + nz * off, dx: tx, dz: tz, nx, nz };
+}
+function distToCenter(x, z) {
+  if (Math.abs(x) <= L / 2) return Math.abs(Math.abs(z) - R);
+  const cx = Math.sign(x) * L / 2; return Math.abs(Math.hypot(x - cx, z) - R);
+}
+function insideOval(x, z) {
+  if (Math.abs(x) <= L / 2) return Math.abs(z) < R;
+  return Math.hypot(x - Math.sign(x) * L / 2, z) < R;
+}
+function ribbon(offA, offB, yA, yB, segs, across, mat, uScale, vScale) {
+  const pos = [], uv = [], idx = [];
+  for (let i = 0; i <= segs; i++) {
+    const s = i / segs * P;
+    for (let j = 0; j <= across; j++) {
+      const f = j / across, p = trackPos(s, offA + (offB - offA) * f);
+      pos.push(p.x, yA + (yB - yA) * f, p.z); uv.push(s * uScale, f * vScale);
+    }
+  }
+  const row = across + 1;
+  for (let i = 0; i < segs; i++) for (let j = 0; j < across; j++) {
+    const a = i * row + j, b = a + row; idx.push(a, b, a + 1, b, b + 1, a + 1);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx); g.computeVertexNormals();
+  return new THREE.Mesh(g, mat);
+}
+scene.add(ribbon(-HALF_W - 0.6, HALF_W + 0.6, 0.05, 0.05, 460, 4, M(0xffffff, dirtTex, { side: THREE.BackSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }), 1 / 4, 3));
+const railMat = M(0xf4f4f0, null, { side: THREE.DoubleSide });
+[-HALF_W - 0.75, HALF_W + 0.75].forEach((off) => {
+  scene.add(ribbon(off, off, 0.92, 1.12, 360, 1, railMat, 0, 0));
+  const n = Math.floor(P / 2.6);
+  const posts = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 1.0, 0.1), railMat, n);
+  const m4 = new THREE.Matrix4();
+  for (let i = 0; i < n; i++) { const p = trackPos(i / n * P, off); m4.makeTranslation(p.x, 0.5, p.z); posts.setMatrixAt(i, m4); }
+  scene.add(posts);
+});
+
+// finish line + posts
+const fin = trackPos(S0, 0);
+const finLine = new THREE.Mesh(new THREE.PlaneGeometry(0.7, HALF_W * 2 + 1.2, 1, 20), B(0xffffff, checkerTex, { polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }));
+finLine.rotation.x = -Math.PI / 2; finLine.position.set(fin.x, 0.09, fin.z); scene.add(finLine);
+const poleMat = M(0xffffff, stripeTex);
+[-HALF_W - 1.0, HALF_W + 1.0].forEach((off) => {
+  const p = trackPos(S0, off);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 5.2, 6), M(0xf4f4f4)); pole.position.set(p.x, 2.6, p.z); scene.add(pole);
+  const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.08, 12), M(0xd8231f));
+  disc.rotation.x = Math.PI / 2; disc.position.set(p.x, 5.4, p.z); scene.add(disc);
+});
+// distance poles every 200 m on the inside rail
+[1400, 1200, 1000, 800, 600, 400, 200].forEach((m) => {
+  const p = trackPos(S0 + D * (1 - m / METERS), -HALF_W - 1.1);
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 2.6, 5), poleMat); pole.position.set(p.x, 1.3, p.z); scene.add(pole);
+  const signTex = M(0xffffff, textTex(32, 20, '#f4f4f4', '#c41e1e', [String(m)], 12)), plain = M(0xffffff);
+  const sign = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.5, 0.05), [plain, plain, plain, plain, signTex, signTex]);
+  sign.position.set(p.x, 2.8, p.z); sign.rotation.y = Math.atan2(-p.dz, p.dx); scene.add(sign);
+});
+
+// one big grandstand along the home straight
+const zF = R + HALF_W + 18;
+const concrete = M(0xa9a6a0, noiseTex), roofMat = M(0x8f2d2a, noiseTex), white = M(0xeeeeea);
+function box(w, h, d, mat, x, y, z) { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); scene.add(m); return m; }
+box(138, 1.2, 20, concrete, 0, 0.6, zF + 9);                  // apron
+box(130, 2.2, 0.6, concrete, 0, 1.7, zF + 1.2);               // front barrier
+const crowdMat = B(0xd8d8d8, crowdA, { side: THREE.DoubleSide });
+crowdA.repeat.set(8, 2); crowdB.repeat.set(8, 2);
+const crowdPlane = new THREE.Mesh(new THREE.PlaneGeometry(126, 27, 18, 4), crowdMat);
+crowdPlane.rotation.x = -2.556; crowdPlane.position.set(0, 13.2, zF + 9.4); scene.add(crowdPlane);
+box(126, 0.9, 2.4, concrete, 0, 13.4, zF + 8.6);              // mid-level concourse
+box(132, 27, 0.8, concrete, 0, 13.5, zF + 17.4);              // back wall
+const roof = box(140, 0.7, 22, roofMat, 0, 27.6, zF + 7); roof.rotation.x = -0.05;
+const bannerTex = textTex(256, 20, '#8f2d2a', '#f4e6c8', ['UTES SCHNELLE PFERDE'], 15);
+box(140, 2.4, 0.4, [roofMat, roofMat, roofMat, roofMat, roofMat, M(0xffffff, bannerTex)], 0, 26.3, zF - 3.6);
+for (let i = 0; i < 10; i++) box(0.5, 26, 0.5, white, -63 + i * 14, 13, zF - 1.5);
+[-66, 66].forEach((x) => box(1, 27, 20, concrete, x, 13.5, zF + 8));
+const flags = [];
+for (let i = 0; i < 10; i++) {
+  const x = -63 + i * 14;
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 4.2, 5), white); pole.position.set(x, 30, zF - 2.5); scene.add(pole);
+  const fg = new THREE.PlaneGeometry(2.4, 1.4, 4, 1); fg.translate(1.2, 0, 0);
+  const flag = new THREE.Mesh(fg, M([0xd42a2a, 0x2a49c9, 0xf2c81e, 0x6b2fa8, 0xf07a1a, 0x18a3a3][i % 6], null, { side: THREE.DoubleSide }));
+  flag.position.set(x + 0.05, 31.3, zF - 2.5); scene.add(flag); flags.push(flag);
+}
+
+// infield: pond and tote board
+const pond = new THREE.Mesh(new THREE.CircleGeometry(1, 16), M(0xffffff, waterTex));
+pond.rotation.x = -Math.PI / 2; pond.scale.set(20, 9, 1); pond.position.set(16, 0.05, -8); scene.add(pond);
+const toteFace = textTex(128, 48, '#101010', '#ff9a1f', ['UTES', 'SCHNELLE PFERDE'], 13);
+const toteM = M(0x333333);
+const tote = new THREE.Mesh(new THREE.BoxGeometry(16, 5.6, 0.8), [toteM, toteM, toteM, toteM, B(0xffffff, toteFace), toteM]);
+tote.position.set(-20, 7.3, 14); scene.add(tote);
+[-26, -14].forEach((x) => box(0.5, 4.6, 0.5, M(0x555555), x, 2.3, 14));
+
+// trees and hills
+const trunkGeo = new THREE.CylinderGeometry(0.25, 0.32, 1.4, 5), leafGeo = new THREE.ConeGeometry(1.7, 4.2, 6);
+const trunkMat = M(0x5a3b22), leafMats = [M(0x2f6b2a, noiseTex), M(0x3d7d2e, noiseTex), M(0x285a2b, noiseTex)];
+function tree(x, z, s) {
+  const t = new THREE.Mesh(trunkGeo, trunkMat); t.scale.setScalar(s); t.position.set(x, 0.7 * s, z); scene.add(t);
+  const l = new THREE.Mesh(leafGeo, pick(leafMats)); l.scale.setScalar(s); l.position.set(x, (1.4 + 2.0) * s, z); l.rotation.y = Math.random() * 3; scene.add(l);
+}
+let placed = 0, guard = 0;
+while (placed < 130 && guard++ < 5000) {
+  const x = rnd(-250, 250), z = rnd(-220, 220);
+  if (insideOval(x, z) || distToCenter(x, z) < HALF_W + 24) continue;
+  if (z > R && z < zF + 32 && Math.abs(x) < 76) continue;
+  tree(x, z, rnd(1.0, 1.8)); placed++;
+}
+[[-36, -15], [-44, 4], [42, 16], [-14, -24], [44, -18], [-86, -8], [86, 6], [6, 24], [-60, 18], [64, -20]].forEach(([x, z]) => {
+  if (insideOval(x, z) && distToCenter(x, z) > HALF_W + 4) tree(x, z, rnd(1.0, 1.4));
+});
+const hillGeo = new THREE.ConeGeometry(1, 1, 7), hillMats = [M(0x5d7f3d), M(0x4c6d36), M(0x6f8a4a)];
+for (let i = 0; i < 34; i++) {
+  const a = i / 34 * Math.PI * 2 + rnd(-0.08, 0.08), r = rnd(360, 430), h = rnd(25, 62), w = rnd(45, 80);
+  const hl = new THREE.Mesh(hillGeo, pick(hillMats)); hl.scale.set(w, h, w); hl.position.set(Math.cos(a) * r, h / 2 - 2, Math.sin(a) * r); scene.add(hl);
+}
+
+/* ---------- horses ---------- */
+const HORSES = [
+  { no: 1, name: 'Donnerhuf',     coat: 0x7a3f1d, points: 0x1a1210, mane: 0x15100d, silk: 0xd42a2a, sleeve: 0xf2f2f2, cap: 0xf2f2f2, cloth: '#c8262b', num: '#ffffff', blaze: true, socks: [] },
+  { no: 2, name: 'Silberpfeil',   coat: 0xa6a6a0, points: 0x5a5753, mane: 0xdedcd4, silk: 0x2a49c9, sleeve: 0xc9ccd6, cap: 0x2a49c9, cloth: '#f2f2f2', num: '#111111', blaze: false, socks: [] },
+  { no: 3, name: 'Kleiner Keks',  coat: 0xa9572b, points: 0x8a4220, mane: 0xc9783d, silk: 0xf2c81e, sleeve: 0x1f8a3c, cap: 0x1f8a3c, cloth: '#2a55c8', num: '#ffffff', blaze: true, socks: [2, 3] },
+  { no: 4, name: 'Nachtschatten', coat: 0x221d1d, points: 0x121010, mane: 0x0c0b0b, silk: 0x6b2fa8, sleeve: 0xe8b923, cap: 0xe8b923, cloth: '#f5d31d', num: '#111111', blaze: false, socks: [] },
+  { no: 5, name: 'Goldene Möhre', coat: 0xd1a457, points: 0xc89a4e, mane: 0xf1e6c8, silk: 0xf07a1a, sleeve: 0x161616, cap: 0xf07a1a, cloth: '#25913f', num: '#ffffff', blaze: true, socks: [0, 1] },
+  { no: 6, name: 'Sturmwind',     coat: 0x4b2a17, points: 0x16100c, mane: 0x120d0a, silk: 0x18a3a3, sleeve: 0xf07ab8, cap: 0xf07ab8, cloth: '#151515', num: '#f5d31d', blaze: false, socks: [3] },
+];
+const hex = (n) => '#' + n.toString(16).padStart(6, '0');
+const UP = new THREE.Vector3(0, 1, 0);
+function placeSeg(m, parent, a, b) {
+  const A = new THREE.Vector3(a[0], a[1], a[2]), Bv = new THREE.Vector3(b[0], b[1], b[2]);
+  const dir = Bv.clone().sub(A);
+  m.position.copy(A).addScaledVector(dir, 0.5);
+  m.quaternion.setFromUnitVectors(UP, dir.normalize());
+  parent.add(m); return m;
+}
+function segLen(a, b) { return Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); }
+function segCyl(parent, a, b, rA, rB, sides, mat) { return placeSeg(new THREE.Mesh(new THREE.CylinderGeometry(rB, rA, segLen(a, b), sides), mat), parent, a, b); }
+function segBox(parent, a, b, w, d, mat) { return placeSeg(new THREE.Mesh(new THREE.BoxGeometry(w, segLen(a, b), d), mat), parent, a, b); }
+const shadowGeo = new THREE.CircleGeometry(1, 8), shadowMat = B(0x000000, null, { transparent: true, opacity: 0.38, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 });
+const markerMat = B(0xffd23f);
+const haloMat = B(0xffe27a, null, { transparent: true, opacity: 0.5, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -10 });
+const GLOW = new THREE.Color(0xffd23f), NO_GLOW = new THREE.Color(0x000000);
+let glowing = null;
+function setLeaderGlow(h, t) {
+  if (glowing && glowing !== h) { glowing.m.mats.forEach((mt) => mt.emissive.copy(NO_GLOW)); glowing.m.halo.visible = false; }
+  glowing = h;
+  if (!h) return;
+  const p = 0.42 + Math.sin(t * 5) * 0.12;
+  h.m.mats.forEach((mt) => mt.emissive.copy(GLOW).multiplyScalar(p));
+  h.m.halo.visible = true; haloMat.opacity = 0.45 + Math.sin(t * 5) * 0.12;
+}
+
+const sphGeo = new THREE.SphereGeometry(1, 12, 8);
+const helmetGeo = new THREE.SphereGeometry(1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2);
+const reinGeo = new THREE.CylinderGeometry(0.012, 0.012, 1, 3);
+function blob(parent, pos, scl, mat) { const m = new THREE.Mesh(sphGeo, mat); m.position.set(pos[0], pos[1], pos[2]); m.scale.set(scl[0], scl[1], scl[2]); parent.add(m); return m; }
+function ring(parent, a, b, r, mat) { return placeSeg(new THREE.Mesh(new THREE.CylinderGeometry(r, r, segLen(a, b), 10, 1, true), mat), parent, a, b); }
+function shade(c, f) { return new THREE.Color(c).multiplyScalar(f).getHex(); }
+
+function buildHorse(h) {
+  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+  const coat = M(h.coat, noiseTex), pts = M(h.points, noiseTex), mane = M(h.mane, noiseTex);
+  const muzzleM = M(shade(h.coat, 0.55), noiseTex), hoofM = M(0x2a2420), sockM = M(0xefece2, noiseTex);
+  const leather = M(0x2b1a10), black = M(0x0d0b0a), steel = M(0xc8c8cc);
+  const silk = M(h.silk), sleeve = M(h.sleeve), capM = M(h.cap), breeches = M(0xf2f2ee), boot = M(0x151515), skin = M(0xe0b090);
+
+  // trunk: barrel + rounded chest and hindquarters
+  segCyl(body, [-0.6, 1.35, 0], [0.55, 1.38, 0], 0.36, 0.38, 12, coat).scale.z = 0.82;
+  blob(body, [0.6, 1.38, 0], [0.38, 0.41, 0.31], coat);
+  blob(body, [-0.64, 1.42, 0], [0.43, 0.43, 0.33], coat);
+  const girth = new THREE.Mesh(new THREE.CylinderGeometry(0.39, 0.39, 0.07, 12, 1, true), leather);
+  girth.rotation.z = Math.PI / 2; girth.scale.z = 0.84; girth.position.set(0.3, 1.37, 0); body.add(girth);
+
+  // neck and head
+  const neck = new THREE.Group(); neck.position.set(0.72, 1.6, 0); body.add(neck);
+  segCyl(neck, [0, 0, 0], [0.42, 0.72, 0], 0.27, 0.15, 10, coat).scale.z = 0.78;
+  blob(neck, [0.46, 0.76, 0], [0.16, 0.15, 0.13], coat);
+  segCyl(neck, [0.46, 0.76, 0], [0.64, 0.6, 0], 0.15, 0.13, 10, coat).scale.z = 0.85;
+  segCyl(neck, [0.62, 0.62, 0], [0.88, 0.38, 0], 0.125, 0.08, 10, coat).scale.z = 0.85;
+  blob(neck, [0.88, 0.37, 0], [0.09, 0.08, 0.075], muzzleM);
+  [-1, 1].forEach((s) => {
+    segCyl(neck, [0.42, 0.88, 0.07 * s], [0.36, 1.07, 0.1 * s], 0.05, 0.004, 6, coat);
+    blob(neck, [0.6, 0.72, 0.112 * s], [0.026, 0.026, 0.02], black);
+    segBox(neck, [0.5, 0.82, 0.118 * s], [0.77, 0.5, 0.1 * s], 0.03, 0.02, leather);   // cheek strap
+  });
+  ring(neck, [0.77, 0.49, 0], [0.8, 0.46, 0], 0.112, leather);                          // noseband
+  segBox(neck, [0.44, 0.92, 0], [0.57, 0.74, 0], 0.05, 0.1, mane);                       // forelock
+  if (h.blaze) segBox(neck, [0.7, 0.7, 0], [0.94, 0.44, 0], 0.03, 0.07, sockM);
+  segBox(neck, [-0.16, 0.06, 0], [0.3, 0.86, 0], 0.06, 0.06, mane);                       // crest
+  for (let i = 0; i < 6; i++) {
+    const t = i / 5, x = -0.14 + 0.42 * t, y = 0.1 + 0.74 * t;
+    segBox(neck, [x - 0.02, y + 0.05, 0.05], [x + 0.05, y - 0.14, 0.09], 0.09, 0.05, mane);
+  }
+  const bits = [-1, 1].map((s) => { const o = new THREE.Object3D(); o.position.set(0.82, 0.41, 0.09 * s); neck.add(o); return o; });
+
+  // legs: forearm/gaskin, cannon, fetlock, pastern, hoof
+  const legs = [];
+  [{ x: 0.6, y: 1.18, z: 0.17, f: true, o: 0.5, k: 0 }, { x: 0.6, y: 1.18, z: -0.17, f: true, o: 0.62, k: 1 },
+   { x: -0.68, y: 1.25, z: 0.17, f: false, o: 0.0, k: 2 }, { x: -0.68, y: 1.25, z: -0.17, f: false, o: 0.12, k: 3 }].forEach((d) => {
+    const hip = new THREE.Group(); hip.position.set(d.x, d.y, d.z); body.add(hip);
+    const ul = d.f ? 0.58 : 0.62, low = h.socks.includes(d.k) ? sockM : pts;
+    segCyl(hip, [0, 0, 0], [0, -ul, 0], d.f ? 0.14 : 0.2, 0.075, 8, coat);
+    const knee = new THREE.Group(); knee.position.set(0, -ul, 0); hip.add(knee);
+    blob(knee, [0, 0, 0], [0.08, 0.08, 0.075], h.socks.includes(d.k) ? coat : pts);
+    segCyl(knee, [0, 0, 0], [0, -0.34, 0], 0.065, 0.058, 8, low);
+    blob(knee, [0, -0.35, 0], [0.075, 0.07, 0.07], low);
+    segCyl(knee, [0, -0.36, 0], [0.05, -0.46, 0], 0.055, 0.06, 8, low);
+    const hoof = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.095, 0.09, 10), hoofM); hoof.position.set(0.06, -0.505, 0); knee.add(hoof);
+    legs.push({ hip, knee, f: d.f, off: d.o * Math.PI * 2 });
+  });
+
+  // two-part tail
+  const tail = new THREE.Group(); tail.position.set(-0.98, 1.6, 0); body.add(tail);
+  segCyl(tail, [0, 0, 0], [-0.14, -0.18, 0], 0.07, 0.06, 8, coat);
+  const tail2 = new THREE.Group(); tail2.position.set(-0.12, -0.16, 0); tail.add(tail2);
+  segCyl(tail2, [0, 0, 0], [-0.22, -0.62, 0], 0.07, 0.14, 10, mane);
+  blob(tail2, [-0.23, -0.64, 0], [0.13, 0.08, 0.12], mane);
+
+  // saddle cloth with the number on both sides, saddle, stirrups
+  const clothPlain = M(new THREE.Color(h.cloth).getHex());
+  const numM = M(0xffffff, textTex(32, 28, h.cloth, h.num, [String(h.no)], 22));
+  const cloth = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.4, 0.7), [clothPlain, clothPlain, clothPlain, clothPlain, numM, numM]);
+  cloth.position.set(0.0, 1.56, 0); body.add(cloth);
+  const saddle = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.08, 0.46), leather); saddle.position.set(0.02, 1.79, 0); body.add(saddle);
+  [[0.22, 0.3], [-0.2, 0.36]].forEach(([x, w]) => { const b = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, w), leather); b.position.set(x, 1.84, 0); body.add(b); });
+  [-1, 1].forEach((s) => {
+    segBox(body, [0.05, 1.78, 0.27 * s], [0.2, 1.44, 0.33 * s], 0.03, 0.015, leather);
+    const iron = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.03, 0.08), steel); iron.position.set(0.2, 1.42, 0.33 * s); body.add(iron);
+  });
+
+  // jockey, crouched in the irons
+  const jk = new THREE.Group(); jk.position.set(0.05, 1.84, 0); body.add(jk);
+  blob(jk, [0.02, 0.02, 0], [0.16, 0.1, 0.17], breeches);
+  segCyl(jk, [0.02, 0.06, 0], [0.42, 0.3, 0], 0.16, 0.19, 10, silk).scale.z = 1.1;
+  ring(jk, [0.2, 0.17, 0], [0.26, 0.205, 0], 0.192, sleeve).scale.z = 1.1;            // hooped silks
+  segCyl(jk, [0.42, 0.3, 0], [0.5, 0.34, 0], 0.06, 0.06, 8, skin);
+  blob(jk, [0.57, 0.38, 0], [0.11, 0.12, 0.11], skin);
+  const helmet = new THREE.Mesh(helmetGeo, capM); helmet.position.set(0.56, 0.41, 0); helmet.scale.set(0.135, 0.13, 0.13); helmet.rotation.z = -0.35; jk.add(helmet);
+  const peak = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.02, 0.16), capM); peak.position.set(0.68, 0.43, 0); peak.rotation.z = -0.25; jk.add(peak);
+  const goggles = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.04, 0.2), black); goggles.position.set(0.672, 0.375, 0); jk.add(goggles);
+  const gloves = [-1, 1].map((s) => {
+    segCyl(jk, [0.4, 0.3, 0.2 * s], [0.48, 0.08, 0.24 * s], 0.06, 0.055, 8, sleeve);
+    segCyl(jk, [0.48, 0.08, 0.24 * s], [0.74, 0.03, 0.12 * s], 0.055, 0.045, 8, sleeve);
+    const g = blob(jk, [0.75, 0.03, 0.12 * s], [0.045, 0.045, 0.045], breeches);
+    segCyl(jk, [0.02, 0.0, 0.13 * s], [0.32, -0.04, 0.27 * s], 0.085, 0.07, 8, breeches);
+    segCyl(jk, [0.32, -0.04, 0.27 * s], [0.16, -0.38, 0.3 * s], 0.065, 0.055, 8, boot);
+    const toe = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.06, 0.07), boot); toe.position.set(0.19, -0.4, 0.3 * s); jk.add(toe);
+    return g;
+  });
+  segCyl(jk, [0.75, 0.03, 0.14], [0.42, 0.36, 0.24], 0.008, 0.012, 4, black);          // whip
+  const reins = [0, 1].map(() => { const r = new THREE.Mesh(reinGeo, leather); root.add(r); return r; });
+
+  const sh = new THREE.Mesh(shadowGeo, shadowMat); sh.rotation.x = -Math.PI / 2; sh.scale.set(1.6, 0.6, 1); sh.position.y = 0.04; root.add(sh);
+  const marker = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.6, 4), markerMat); marker.rotation.x = Math.PI; marker.position.y = 3.4; marker.visible = false; root.add(marker);
+  // ground halo + list of this horse's own materials, used to make the race leader glow
+  const halo = new THREE.Mesh(shadowGeo, haloMat); halo.rotation.x = -Math.PI / 2; halo.scale.set(2.2, 1.1, 1); halo.position.y = 0.06; halo.visible = false; root.add(halo);
+  const mats = new Set();
+  body.traverse((o) => { if (o.isMesh) [].concat(o.material).forEach((mt) => { if (mt.emissive) mats.add(mt); }); });
+  scene.add(root);
+  return { root, body, neck, legs, tail, tail2, jk, marker, gloves, bits, reins, halo, mats: [...mats] };
+}
+
+const horses = HORSES.map((def, i) => Object.assign({}, def, {
+  i, m: buildHorse(def), laneOff: (i - 2.5) * LANE, off: (i - 2.5) * LANE,
+  d: 0, v: 0, phase: Math.random() * 6, finished: false, finishTime: 0, finishV: 0,
+}));
+
+function animHorse(h, dt, t) {
+  const sp = h.v, amp = Math.min(1, sp / 13), a = Math.max(amp, 0.05);
+  h.phase += dt * (sp > 0.5 ? Math.PI * 2 * (0.45 + sp * 0.11) : 1.3);
+  const ph = h.phase, m = h.m;
+  for (const l of m.legs) {
+    const s = Math.sin(ph + l.off);
+    l.hip.rotation.z = s * 0.75 * a;
+    const bend = Math.max(0, Math.sin(ph + l.off + (l.f ? 1.4 : -1.2)));
+    l.knee.rotation.z = -bend * (l.f ? 1.3 : 1.0) * a;
+  }
+  m.body.position.y = Math.abs(Math.sin(ph)) * 0.12 * amp;
+  m.body.rotation.z = Math.sin(ph) * 0.06 * amp;
+  m.neck.rotation.z = Math.sin(ph + 0.6) * 0.14 * amp - 0.12 * amp + (amp < 0.1 ? Math.sin(t * 1.3 + h.i * 1.7) * 0.07 : 0);
+  m.tail.rotation.z = Math.sin(ph) * 0.18 * a - 0.55 * amp;
+  m.tail2.rotation.z = Math.sin(ph - 0.9) * 0.25 * a - 0.35 * amp;
+  m.jk.position.y = 1.84 - Math.abs(Math.sin(ph)) * 0.08 * amp;
+  m.jk.rotation.z = Math.sin(ph) * 0.035 * amp;
+  m.marker.position.y = 3.4 + Math.sin(t * 4) * 0.15;
+  m.marker.rotation.y = t * 2;
+}
+const _ra = new THREE.Vector3(), _rb = new THREE.Vector3();
+function updateReins(h) {
+  const m = h.m; m.root.updateMatrixWorld(true);
+  for (let i = 0; i < 2; i++) {
+    m.gloves[i].getWorldPosition(_ra); m.bits[i].getWorldPosition(_rb);
+    m.root.worldToLocal(_ra); m.root.worldToLocal(_rb);
+    const r = m.reins[i]; _rb.sub(_ra); const len = _rb.length();
+    r.position.copy(_ra).addScaledVector(_rb, 0.5);
+    r.quaternion.setFromUnitVectors(UP, _rb.normalize()); r.scale.set(1, len, 1);
+  }
+}
+function placeHorse(h) {
+  const p = trackPos(S0 + h.d, h.off);
+  h.m.root.position.set(p.x, 0.05, p.z);
+  h.m.root.rotation.y = Math.atan2(-p.dz, p.dx);
+}
+
+/* ---------- post-process: 15-bit colour with ordered dither ---------- */
+let W_RES = 427, H_RES = 240;
+const rt = new THREE.WebGLRenderTarget(W_RES, H_RES, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthBuffer: true, stencilBuffer: false });
+const bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+const bdata = new Uint8Array(64);
+bayer.forEach((v, i) => { const b = Math.floor((v + 0.5) / 16 * 255); bdata[i * 4] = b; bdata[i * 4 + 1] = b; bdata[i * 4 + 2] = b; bdata[i * 4 + 3] = 255; });
+const bayerTex = new THREE.DataTexture(bdata, 4, 4, THREE.RGBAFormat);
+bayerTex.magFilter = bayerTex.minFilter = THREE.NearestFilter; bayerTex.wrapS = bayerTex.wrapT = THREE.RepeatWrapping; bayerTex.needsUpdate = true;
+const postScene = new THREE.Scene(), postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+const postQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+  uniforms: { tDiffuse: { value: rt.texture }, tBayer: { value: bayerTex } },
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+  fragmentShader: 'uniform sampler2D tDiffuse; uniform sampler2D tBayer; varying vec2 vUv;' +
+    'void main(){ vec3 c = texture2D(tDiffuse, vUv).rgb; float b = texture2D(tBayer, gl_FragCoord.xy / 4.0).r;' +
+    'c = floor(c * 31.0 + b) / 31.0; gl_FragColor = vec4(c, 1.0); }',
+  depthTest: false, depthWrite: false,
+}));
+postQuad.frustumCulled = false; postScene.add(postQuad);
+
+const RES_STEPS = [240, 360, 480, 720];
+let RES = 720;
+try { const saved = Number(localStorage.getItem('usp-res-v2')); if (RES_STEPS.includes(saved)) RES = saved; } catch (e) { /* storage unavailable */ }
+function resize() {
+  const w = Math.max(1, window.innerWidth), h = Math.max(1, window.innerHeight), aspect = w / h;
+  if (aspect >= 1) { H_RES = RES; W_RES = Math.round(RES * aspect); }
+  else { W_RES = RES; H_RES = Math.round(RES / aspect); }
+  renderer.setSize(W_RES, H_RES, false);
+  rt.setSize(W_RES, H_RES);
+  cam.aspect = aspect; cam.fov = aspect < 1 ? 78 : 55; cam.updateProjectionMatrix();
+  snapU.value.set(W_RES / 2, H_RES / 2);
+}
+window.addEventListener('resize', resize); resize();
+
+/* ---------- sound (WebAudio, starts on first click) ---------- */
+let actx = null, soundOn = true, noiseBuf = null;
+function ac() {
+  if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { actx = null; } }
+  if (actx && actx.state === 'suspended') actx.resume();
+  return actx;
+}
+function beep(freq, dur, when, vol, type) {
+  if (!soundOn) return; const a = ac(); if (!a) return;
+  const t = a.currentTime + (when || 0), o = a.createOscillator(), g = a.createGain();
+  o.type = type || 'square'; o.frequency.setValueAtTime(freq, t);
+  g.gain.setValueAtTime(vol || 0.06, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(a.destination); o.start(t); o.stop(t + dur + 0.02);
+}
+function noise(dur, freq, vol, attack) {
+  if (!soundOn) return; const a = ac(); if (!a) return;
+  if (!noiseBuf) { noiseBuf = a.createBuffer(1, a.sampleRate * 2, a.sampleRate); const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(), t = a.currentTime;
+  s.buffer = noiseBuf; f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 0.7;
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + (attack || 0.005)); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(f); f.connect(g); g.connect(a.destination); s.start(t); s.stop(t + dur + 0.05);
+}
+const hoof = () => noise(0.07, rnd(140, 220), 0.12);
+function fanfare() { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => beep(f, i === 5 ? 0.6 : 0.16, i * 0.14, 0.05)); }
+function callToPost() { [392, 523, 659, 784, 659, 784].forEach((f, i) => beep(f, 0.13, i * 0.12, 0.035, 'triangle')); }
+
+/* ---------- race state ---------- */
+let state = 'idle';           // idle | countdown | racing | finished
+let raceNo = 1, picked = -1, races = 0, wins = 0;
+let raceT = 0, cdT = 0, cdStep = -1, finT = 0, resultsShown = false, cheerT = 0;
+let winnerTime = null, camMode = 0, hudTick = 0, lastBeat = 0;
+const CAMS = ['Action', 'Simple'];
+const ODDS = ['9/4', '3/1', '4/1', '6/1', '9/1', '14/1'];
+
+function newField() {
+  const ratings = horses.map(() => Math.random());
+  const order = horses.map((h, i) => i).sort((a, b) => ratings[b] - ratings[a]);
+  order.forEach((hi, rank) => { horses[hi].odds = ODDS[rank]; });
+  horses.forEach((h, i) => {
+    h.rating = ratings[i];
+    h.base = 16.5 + h.rating * 0.5 + Math.random() * 0.6;
+    h.kickAt = rnd(0.55, 0.86); h.kick = rnd(0.02, 0.09);
+    h.stamina = rnd(0.55, 1); h.react = rnd(0, 0.3);
+    h.noise = 0; h.noiseTarget = 0; h.noiseTimer = 0;
+    h.d = 0; h.v = 0; h.finished = false; h.finishTime = 0; h.finishV = 0; h.off = h.laneOff;
+    placeHorse(h);
+  });
+  winnerTime = null; resultsShown = false; finT = 0; raceT = 0;
+}
+
+function clothStyle(h) { return `--c:${h.cloth};--n:${h.num}`; }
+function silkStyle(h) { return `--a:${hex(h.silk)};--b:${hex(h.sleeve)}`; }
+function renderCard() {
+  $('raceInfo').textContent = `Race ${raceNo} · ${METERS} m · Dirt`;
+  const ul = $('cardList'); ul.innerHTML = '';
+  horses.forEach((h, i) => {
+    const li = document.createElement('li');
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'row'; b.id = 'pick' + h.no;
+    b.setAttribute('aria-pressed', String(picked === i));
+    b.innerHTML = `<span class="hand" aria-hidden="true">▶</span><span class="cloth" style="${clothStyle(h)}">${h.no}</span>` +
+      `<span class="silk" style="${silkStyle(h)}" aria-hidden="true"></span><span class="nm">${h.name}</span><span class="odds">${h.odds}</span>`;
+    b.addEventListener('click', () => setPick(picked === i ? -1 : i));
+    li.appendChild(b); ul.appendChild(li);
+  });
+  const t = $('tally');
+  if (races > 0) { t.hidden = false; t.textContent = `Races run ${races} · Your winners ${wins}`; } else t.hidden = true;
+}
+function setPick(i) {
+  picked = i;
+  horses.forEach((h, k) => { h.m.marker.visible = k === picked; });
+  document.querySelectorAll('#cardList .row').forEach((b, k) => b.setAttribute('aria-pressed', String(k === picked)));
+}
+
+function showCountdown(txt) {
+  const el = $('countdown'); el.hidden = false; el.textContent = txt;
+  el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+}
+function startRace() {
+  if (state !== 'idle') return;
+  ac(); callToPost();
+  state = 'countdown'; cdT = -0.9; cdStep = -1;
+  $('card').hidden = true;
+  buildHud();
+}
+function nextRace() {
+  if (state !== 'finished') return;
+  raceNo++; newField(); state = 'idle';
+  $('results').hidden = true; $('standings').hidden = true; $('tracker').hidden = true; $('shotTag').hidden = true;
+  renderCard(); $('card').hidden = false;
+  crowdMat.map = crowdA;
+}
+
+function fmtTime(t) {
+  const s = t * 3.55; // display clock in "real" race time
+  const m = Math.floor(s / 60), r = s - m * 60;
+  return `${m}:${r.toFixed(2).padStart(5, '0')}`;
+}
+const ORD = ['1st', '2nd', '3rd', '4th', '5th', '6th'];
+
+function showResults() {
+  const order = horses.slice().sort((a, b) => a.finishTime - b.finishTime);
+  const photo = order[1].finishTime - order[0].finishTime < 0.03;
+  races++;
+  $('resTitle').textContent = photo ? 'Photo finish!' : `${order[0].name} wins`;
+  let note = `Winner ${order[0].name} at ${order[0].odds} in ${fmtTime(order[0].finishTime)}.`;
+  if (picked >= 0) {
+    const place = order.indexOf(horses[picked]);
+    if (place === 0) { wins++; note = `Your pick ${horses[picked].name} won at ${horses[picked].odds}!`; }
+    else note = `Your pick ${horses[picked].name} finished ${ORD[place]}.`;
+  }
+  $('resNote').textContent = note;
+  const ol = $('resList'); ol.innerHTML = '';
+  order.forEach((h, i) => {
+    const li = document.createElement('li');
+    li.className = 'res' + (i === 0 ? ' first' : '') + (h.i === picked ? ' mine' : '');
+    const mg = fmtTime(h.finishTime);
+    li.innerHTML = `<span class="pl">${ORD[i]}</span><span class="cloth" style="${clothStyle(h)}">${h.no}</span><span class="nm">${h.name}</span><span class="mg">${mg}</span>`;
+    ol.appendChild(li);
+  });
+  $('results').hidden = false; $('standings').hidden = true; $('tracker').hidden = true;
+  $('againBtn').focus({ preventScroll: true });
+}
+
+// HUD nodes are built once per race and then only re-ordered / moved, instead of rebuilding the DOM 10x per second
+const hudEls = { st: [], dot: [], order: '' };
+function buildHud() {
+  const ol = $('standList'), dots = $('dots'); ol.innerHTML = ''; dots.innerHTML = '';
+  hudEls.order = ''; hudEls.lead = -1;
+  horses.forEach((h) => {
+    const ln = document.createElement('div'); ln.className = 'lane'; ln.style.top = `${h.i * 16 + 7}px`; dots.appendChild(ln);
+    const li = document.createElement('li'); li.className = 'st' + (h.i === picked ? ' mine' : '');
+    li.innerHTML = `<span class="p"></span><span class="cloth" style="${clothStyle(h)}">${h.no}</span><span class="nm">${h.name}</span>`;
+    hudEls.st[h.i] = li; ol.appendChild(li);
+    const s = document.createElement('span'); s.className = 'dot' + (h.i === picked ? ' mine' : '');
+    s.style.cssText = `${clothStyle(h)};left:0%;top:${h.i * 16}px`;
+    s.textContent = h.no; hudEls.dot[h.i] = s; dots.appendChild(s);
+  });
+}
+function updateHud() {
+  const live = horses.slice().sort((a, b) => {
+    if (a.finished && b.finished) return a.finishTime - b.finishTime;
+    if (a.finished) return -1; if (b.finished) return 1;
+    return b.d - a.d;
+  });
+  const order = live.map((h) => h.i).join();
+  if (order !== hudEls.order) {
+    hudEls.order = order;
+    const ol = $('standList');
+    live.forEach((h, i) => { const li = hudEls.st[h.i]; li.firstChild.textContent = i + 1; ol.appendChild(li); });
+  }
+  horses.forEach((h) => { hudEls.dot[h.i].style.left = Math.min(100, h.d / D * 100) + '%'; });
+  const ld = live[0];
+  if (ld.i !== hudEls.lead) {
+    if (hudEls.lead >= 0) hudEls.dot[hudEls.lead].classList.remove('lead');
+    hudEls.lead = ld.i; hudEls.dot[ld.i].classList.add('lead');
+    $('leadName').innerHTML = `<span class="cloth" style="${clothStyle(ld)}">${ld.no}</span>${ld.name}`;
+  }
+  const lead = Math.max(...horses.map((h) => h.d));
+  const togo = Math.max(0, Math.ceil((1 - lead / D) * METERS / 10) * 10);
+  $('togo').textContent = togo > 0 ? `${togo} m to go` : 'Finished';
+  $('clock').textContent = fmtTime(winnerTime != null ? winnerTime : raceT);
+}
+
+/* ---------- simulation ---------- */
+function updateRace(dt) {
+  raceT += dt;
+  const leadD = Math.max(...horses.map((h) => h.d));
+  for (const h of horses) {
+    if (raceT < h.react) { h.v = 0; continue; }
+    const prog = h.d / D;
+    let target;
+    if (!h.finished) {
+      h.noiseTimer -= dt;
+      if (h.noiseTimer <= 0) { h.noiseTarget = rnd(-0.07, 0.07); h.noiseTimer = rnd(0.5, 1.8); }
+      h.noise += (h.noiseTarget - h.noise) * Math.min(1, dt * 1.5);
+      target = h.base * (1 + h.noise);
+      if (prog > h.kickAt) target *= 1 + h.kick;
+      if (prog > 0.72) target *= 1 - (1 - h.stamina) * 0.3 * Math.min(1, (prog - 0.72) / 0.28);
+      target *= 1 + Math.min(0.035, (leadD - h.d) * 0.003);
+    } else {
+      target = h.d > D + 55 ? 0 : 5;
+    }
+    h.v += (target - h.v) * Math.min(1, dt * (h.finished ? 0.8 : 1.5));
+    if (h.v < 0.05 && h.finished) h.v = 0;
+    h.d += h.v * dt;
+    h.off = h.laneOff + Math.sin(raceT * 0.6 + h.i * 1.9) * 0.18;
+    if (!h.finished && h.d >= D) {
+      h.finished = true;
+      h.finishTime = raceT - (h.d - D) / Math.max(h.v, 0.1);
+      h.finishV = h.v;
+      if (winnerTime == null) { winnerTime = h.finishTime; fanfare(); noise(2.6, 900, 0.09, 0.4); cheerT = 4; }
+    }
+  }
+  if (state === 'racing' && horses.every((h) => h.finished)) {
+    state = 'finished'; finT = 0;
+  }
+  // hoofbeats from the leader
+  const leader = horses.reduce((a, b) => (b.d > a.d ? b : a));
+  const beat = Math.floor(leader.phase / (Math.PI / 2));
+  if (beat !== lastBeat && leader.v > 3) { hoof(); lastBeat = beat; }
+}
+
+/* ---------- camera director ---------- */
+const camPos = new THREE.Vector3(0, 20, 60), camLook = new THREE.Vector3();
+const want = new THREE.Vector3(), wantLook = new THREE.Vector3(), fixedCam = new THREE.Vector3();
+const GLIDE = 2.6;               // seconds the camera eases from the start-gate view into the race view
+let glideT = GLIDE, snapCam = true, shot = 'tv', shotT = 0, shotLen = 4, railD = 0, fovMul = 1;
+const SHOTS = { tv: 'TV', chase: 'Behind the leader', drone: 'Drone', headon: 'Head-on', rail: 'Rail cam', finish: 'Finish line', simple: 'Overhead' };
+const MANUAL = [null, 'simple'];
+function leaderH() { return horses.reduce((a, b) => (b.d > a.d ? b : a)); }
+// race order leader: once someone has crossed the line, the winner stays the leader
+function raceLeader() {
+  if (winnerTime == null) return leaderH();
+  return horses.reduce((a, b) => (b.finished && (!a.finished || b.finishTime < a.finishTime) ? b : a));
+}
+function packD() { const ds = horses.map((h) => h.d).sort((a, b) => b - a); return (ds[0] + ds[1] + ds[2]) / 3; }
+function setShotTag() { $('shotName').textContent = SHOTS[shot]; }
+function cutTo(name, glide) {
+  shot = name; shotT = 0; shotLen = rnd(3.8, 6.2);
+  if (glide) glideT = 0; else snapCam = true;
+  const L = leaderH();
+  if (name === 'rail') {
+    railD = Math.min(L.d + 28, D - 12);
+    const inside = Math.random() < 0.5, p = trackPos(S0 + railD, inside ? -HALF_W - 2.2 : HALF_W + 2.6);
+    fixedCam.set(p.x, rnd(1.1, 2.0), p.z);
+  } else if (name === 'finish') {
+    const p = trackPos(S0 + 3, HALF_W + 12); fixedCam.set(p.x, 4.5, p.z);
+  }
+  setShotTag();
+}
+function director(dt) {
+  shotT += dt;
+  if (camMode !== 0) { const m = MANUAL[camMode]; if (shot !== m) cutTo(m); return; }
+  if (state !== 'racing') return;
+  const L = leaderH();
+  if (D - L.d < 34) { if (shot !== 'finish') cutTo('finish'); return; }
+  if (shot === 'rail') { if (L.d > railD + 16 || shotT > 10) nextShot(); return; }
+  if (shotT > shotLen) nextShot();
+}
+function nextShot() {
+  const L = leaderH();
+  const opts = ['tv', 'drone', 'chase', 'headon', 'rail'].filter((s) => s !== shot && !(s === 'rail' && D - L.d < 110));
+  cutTo(pick(opts));
+}
+function shotView() {
+  const L = leaderH(), pd = packD();
+  fovMul = shot === 'finish' ? 0.55 : shot === 'rail' ? 0.75 : 1;
+  switch (shot) {
+    case 'chase': {
+      const tg = L;
+      const p = trackPos(S0 + tg.d - 7, tg.off * 0.7), c = trackPos(S0 + tg.d + 6, tg.off * 0.7);
+      want.set(p.x, 2.8, p.z); wantLook.set(c.x, 1.6, c.z); return 8;
+    }
+    case 'drone': {
+      const sweep = camMode === 0 ? Math.min(shotT, 8) * 3.5 : 10;
+      const p = trackPos(S0 + pd - 16 + sweep, -HALF_W - 14), c = trackPos(S0 + pd, 0);
+      want.set(p.x, 17, p.z); wantLook.set(c.x, 1, c.z); return 4;
+    }
+    case 'headon': {
+      const p = trackPos(S0 + L.d + 11, 0), c = trackPos(S0 + pd - 1, 0);
+      want.set(p.x, 1.9, p.z); wantLook.set(c.x, 1.4, c.z); return 8;
+    }
+    case 'rail': {
+      const c = trackPos(S0 + pd, 0);
+      want.copy(fixedCam); wantLook.set(c.x, 1.3, c.z); return 7;
+    }
+    case 'finish': {
+      const c = trackPos(S0 + Math.min(Math.max(pd + 2, D - 26), D + 8), 0);
+      want.copy(fixedCam); wantLook.set(c.x, 1.3, c.z); return 5;
+    }
+    case 'simple': {
+      const p = trackPos(S0 + pd + 9, HALF_W + 13), c = trackPos(S0 + pd - 1, 0);
+      want.set(p.x, 13, p.z); wantLook.set(c.x, 1.2, c.z); return 3;
+    }
+    default: {
+      const dd = Math.min(L.d - 2, D + 8);
+      const p = trackPos(S0 + dd - 5, HALF_W + 15), c = trackPos(S0 + dd - 1, 0);
+      want.set(p.x, 6, p.z); wantLook.set(c.x, 1.3, c.z); return 3;
+    }
+  }
+}
+function updateCamera(dt, t) {
+  let rate = 3; fovMul = 1;
+  if (state === 'idle') {
+    const c = trackPos(S0 + 1, 0), a = t * 0.16;
+    want.set(c.x + Math.cos(a) * 15, 4.5 + Math.sin(t * 0.3) * 1.2, c.z + Math.sin(a) * 15);
+    wantLook.set(c.x, 1.3, c.z);
+  } else if (state === 'countdown') {
+    const p = trackPos(S0 + 11, HALF_W + 5), c = trackPos(S0, 0);
+    want.set(p.x, 3.2, p.z); wantLook.set(c.x, 1.3, c.z);
+  } else if (state === 'finished' && finT > 1.2 && camMode === 0) {
+    const w = horses.reduce((a, b) => (a.finishTime < b.finishTime ? a : b)).m.root.position;
+    const a = t * 0.3;
+    want.set(w.x + Math.cos(a) * 8, 3.4, w.z + Math.sin(a) * 8); wantLook.set(w.x, 1.5, w.z);
+    $('shotTag').hidden = true;
+  } else {
+    rate = shotView();
+  }
+  if (glideT < GLIDE) {
+    // ease the follow rate in from very slow to normal so the move from the gate view feels like a crane, not a cut
+    glideT += dt; const g = Math.min(1, glideT / GLIDE);
+    rate *= 0.15 + 0.85 * g * g * (3 - 2 * g);
+  }
+  const k = snapCam ? 1 : 1 - Math.exp(-dt * rate);
+  camPos.lerp(want, k); camLook.lerp(wantLook, k); snapCam = false;
+  cam.position.copy(camPos); cam.lookAt(camLook);
+  sky.position.copy(camPos);
+  const fov = (cam.aspect < 1 ? 78 : 55) * fovMul;
+  if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = fov; cam.updateProjectionMatrix(); }
+}
+
+/* ---------- loop ---------- */
+let last = performance.now(), T = 0, cheerSwap = 0, viewX = 0.2, viewY = 0;
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; T += dt;
+
+  if (state === 'countdown') {
+    cdT += dt;
+    const step = cdT < 0 ? -1 : Math.floor(cdT / 0.75);
+    if (step !== cdStep && step >= 0) {
+      cdStep = step;
+      if (step < 3) { showCountdown(String(3 - step)); beep(440, 0.18); }
+      else { showCountdown('GO!'); beep(880, 0.45); state = 'racing'; raceT = 0;
+        $('standings').hidden = false; $('tracker').hidden = false;
+        cutTo(camMode === 0 ? 'headon' : MANUAL[camMode], true); shotLen = 3.5; $('shotTag').hidden = camMode !== 0; }
+    }
+  } else if (state === 'racing') {
+    updateRace(dt);
+    if (raceT > 0.7) $('countdown').hidden = true;
+  } else if (state === 'finished') {
+    finT += dt; updateRace(dt);
+    if (finT > 2 && !resultsShown) { resultsShown = true; showResults(); }
+  }
+  if (state === 'racing' || state === 'finished') {
+    director(dt);
+    hudTick -= dt; if (hudTick <= 0) { updateHud(); hudTick = 0.1; }
+  }
+  if (cheerT > 0) {
+    cheerT -= dt; cheerSwap -= dt;
+    if (cheerSwap <= 0) { crowdMat.map = crowdMat.map === crowdA ? crowdB : crowdA; cheerSwap = 0.14; }
+  } else if (crowdMat.map !== crowdA) crowdMat.map = crowdA;
+
+  for (const h of horses) { animHorse(h, dt, T); placeHorse(h); updateReins(h); }
+  setLeaderGlow(state === 'racing' || state === 'finished' ? raceLeader() : null, T);
+  flags.forEach((f, i) => { f.rotation.y = Math.sin(T * 2.3 + i * 0.9) * 0.35; });
+  waterTex.offset.x = (T * 0.02) % 1;
+  updateCamera(dt, T);
+
+  const open = !$('card').hidden || !$('results').hidden, wide = window.innerWidth >= 760;
+  const k2 = Math.min(1, dt * 3);
+  viewX += ((open && wide ? 0.2 : 0) - viewX) * k2;
+  viewY += ((open && !wide ? 0.24 : 0) - viewY) * k2;
+  if (Math.abs(viewX) > 0.002 || Math.abs(viewY) > 0.002) cam.setViewOffset(W_RES, H_RES, -viewX * W_RES, viewY * H_RES, W_RES, H_RES);
+  else if (cam.view && cam.view.enabled) cam.clearViewOffset();
+
+  renderer.setRenderTarget(rt); renderer.render(scene, cam);
+  renderer.setRenderTarget(null); renderer.render(postScene, postCam);
+  requestAnimationFrame(frame);
+}
+
+/* ---------- controls ---------- */
+$('startBtn').addEventListener('click', startRace);
+// only persist when the user actually picks something, so defaults can change later
+function setRes(r, save) {
+  RES = r; resize();
+  document.querySelectorAll('.rez').forEach((b) => b.setAttribute('aria-pressed', String(Number(b.dataset.res) === RES)));
+  if (save) { try { localStorage.setItem('usp-res-v2', String(RES)); } catch (e) { /* storage unavailable */ } }
+}
+document.querySelectorAll('.rez').forEach((b) => b.addEventListener('click', () => setRes(Number(b.dataset.res), true)));
+setRes(RES);
+$('againBtn').addEventListener('click', nextRace);
+function setCam(m, save) {
+  camMode = m; $('camBtn').textContent = 'Cam: ' + CAMS[camMode];
+  if (state === 'racing') $('shotTag').hidden = camMode !== 0;
+  if (save) { try { localStorage.setItem('usp-cam-v2', String(camMode)); } catch (e) { /* storage unavailable */ } }
+}
+$('camBtn').addEventListener('click', () => setCam((camMode + 1) % CAMS.length, true));
+setCam(1);
+try { const c = localStorage.getItem('usp-cam-v2'); if (c === '0' || c === '1') setCam(Number(c)); } catch (e) { /* storage unavailable */ }
+$('sndBtn').addEventListener('click', () => { soundOn = !soundOn; $('sndBtn').textContent = 'Sound: ' + (soundOn ? 'On' : 'Off'); if (soundOn) ac(); });
+window.addEventListener('keydown', (e) => {
+  if (e.target && e.target.tagName === 'BUTTON' && (e.key === ' ' || e.key === 'Enter')) return;
+  if (e.key === ' ' || e.key === 'Enter') {
+    e.preventDefault();
+    if (state === 'idle') startRace(); else if (state === 'finished' && resultsShown) nextRace();
+  } else if (e.key === 'c' || e.key === 'C') $('camBtn').click();
+  else if (e.key === 'm' || e.key === 'M') $('sndBtn').click();
+  else if (state === 'idle' && e.key >= '1' && e.key <= '6') { const i = Number(e.key) - 1; setPick(picked === i ? -1 : i); }
+});
+
+newField(); renderCard();
+requestAnimationFrame(frame);
+})();
+</script>
